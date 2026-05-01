@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wumpus World – Knowledge-Based Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --bg2: #0f1525;
+    --bg3: #141c2e;
+    --border: #1e2d4a;
+    --accent: #00d4ff;
+    --accent2: #7c3aed;
+    --accent3: #10b981;
+    --danger: #ef4444;
+    --warn: #f59e0b;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --text3: #475569;
+    --safe: #10b981;
+    --unknown: #334155;
+    --confirmed-danger: #ef4444;
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-display: 'Orbitron', sans-serif;
+    --font-body: 'Rajdhani', sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* Header */
+  header {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+  }
+  header::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+  .logo {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-shadow: 0 0 20px rgba(0,212,255,0.5);
+  }
+  .logo span { color: var(--text2); font-weight: 400; font-size: 12px; }
+  .header-right { display: flex; gap: 16px; align-items: center; }
+  .status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent3);
+    box-shadow: 0 0 8px var(--accent3);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* Main Layout */
+  .main {
+    display: grid;
+    grid-template-columns: 280px 1fr 300px;
+    grid-template-rows: auto 1fr;
+    height: calc(100vh - 60px);
+    gap: 0;
+  }
+
+  /* Panel base */
+  .panel {
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 16px;
+  }
+  .panel:last-child { border-right: none; border-left: 1px solid var(--border); }
+  .panel-title {
+    font-family: var(--font-display);
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    text-transform: uppercase;
+  }
+
+  /* Config Panel */
+  .config-panel { background: var(--bg2); }
+  .form-group { margin-bottom: 16px; }
+  label {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--text2);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    font-family: var(--font-mono);
+  }
+  input[type=number], input[type=range] {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    border-radius: 4px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input[type=number]:focus, input[type=range]:focus { border-color: var(--accent); }
+  input[type=range] {
+    padding: 4px 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .range-val {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--accent);
+    margin-top: 4px;
+  }
+
+  .btn {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--accent);
+    background: transparent;
+    color: var(--accent);
+    font-family: var(--font-display);
+    font-size: 11px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .btn:hover { background: rgba(0,212,255,0.1); box-shadow: 0 0 15px rgba(0,212,255,0.2); }
+  .btn:active { transform: scale(0.98); }
+  .btn.primary { border-color: var(--accent3); color: var(--accent3); }
+  .btn.primary:hover { background: rgba(16,185,129,0.1); }
+  .btn.danger { border-color: var(--danger); color: var(--danger); }
+  .btn.danger:hover { background: rgba(239,68,68,0.1); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .separator {
+    height: 1px; background: var(--border);
+    margin: 16px 0;
+  }
+
+  /* Legend */
+  .legend-item {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 8px;
+    font-size: 13px;
+    color: var(--text2);
+    font-family: var(--font-mono);
+  }
+  .legend-box {
+    width: 18px; height: 18px;
+    border-radius: 3px;
+    border: 1px solid rgba(255,255,255,0.1);
+    flex-shrink: 0;
+  }
+
+  /* Center: Grid Area */
+  .grid-area {
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 20px;
+    gap: 12px;
+    overflow: auto;
+  }
+
+  /* Metrics bar */
+  .metrics-bar {
+    display: flex;
+    gap: 12px;
+    width: 100%;
+    max-width: 700px;
+    flex-wrap: wrap;
+  }
+  .metric-card {
+    flex: 1;
+    min-width: 100px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .metric-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+  }
+  .metric-card.green::before { background: var(--accent3); }
+  .metric-card.purple::before { background: var(--accent2); }
+  .metric-card.amber::before { background: var(--warn); }
+  .metric-card.red::before { background: var(--danger); }
+  .metric-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--text3);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .metric-value {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  /* Grid */
+  #grid-container {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 2px;
+    background: rgba(0,212,255,0.03);
+    border: 1px solid var(--border);
+    padding: 8px;
+    border-radius: 8px;
+  }
+  .grid-row { display: flex; gap: 2px; }
+  .cell {
+    width: 72px; height: 72px;
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    cursor: default;
+    border: 1px solid rgba(255,255,255,0.05);
+    transition: all 0.3s;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    overflow: hidden;
+  }
+  .cell-coord {
+    position: absolute;
+    top: 3px; left: 4px;
+    font-size: 8px;
+    color: rgba(255,255,255,0.2);
+    font-family: var(--font-mono);
+  }
+  .cell-icons {
+    font-size: 20px;
+    line-height: 1;
+  }
+  .cell-percepts {
+    font-size: 8px;
+    color: rgba(255,255,255,0.5);
+    margin-top: 2px;
+    text-align: center;
+    padding: 0 2px;
+  }
+
+  /* Cell states */
+  .cell-unknown { background: var(--bg3); }
+  .cell-safe { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.3); }
+  .cell-visited { background: rgba(16,185,129,0.06); border-color: rgba(16,185,129,0.15); }
+  .cell-pit { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.4); }
+  .cell-wumpus { background: rgba(124,58,237,0.2); border-color: rgba(124,58,237,0.5); }
+  .cell-agent { background: rgba(0,212,255,0.15); border-color: rgba(0,212,255,0.5); }
+  .cell-agent::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 3px;
+    border: 2px solid var(--accent);
+    animation: glow-border 1.5s infinite;
+  }
+  @keyframes glow-border { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .cell-safe-inferred { background: rgba(16,185,129,0.08); border-color: rgba(16,185,129,0.2); }
+  .cell-start { background: rgba(0,212,255,0.08); }
+
+  /* Percept tags */
+  .percept-breeze {
+    position: absolute;
+    top: 3px; right: 3px;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--warn);
+    box-shadow: 0 0 4px var(--warn);
+  }
+  .percept-stench {
+    position: absolute;
+    bottom: 3px; right: 3px;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #a855f7;
+    box-shadow: 0 0 4px #a855f7;
+  }
+
+  /* Right panel – KB */
+  .kb-panel { background: var(--bg2); }
+  .kb-log {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 1.7;
+    color: var(--text2);
+    height: 200px;
+    overflow-y: auto;
+    margin-bottom: 12px;
+  }
+  .kb-log .log-entry { margin-bottom: 2px; }
+  .log-tell { color: var(--accent3); }
+  .log-ask { color: var(--accent); }
+  .log-resolve { color: var(--warn); }
+  .log-safe { color: var(--accent3); }
+  .log-danger { color: var(--danger); }
+  .log-info { color: var(--text3); }
+
+  .kb-facts {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text2);
+    height: 180px;
+    overflow-y: auto;
+    margin-bottom: 12px;
+  }
+  .fact-item { margin-bottom: 3px; }
+  .fact-item .sym { color: var(--accent); }
+
+  .percept-display {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .percept-title {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--text3);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .percept-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .percept-tag {
+    padding: 4px 10px;
+    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    border: 1px solid;
+  }
+  .percept-tag.active.breeze { background: rgba(245,158,11,0.1); border-color: var(--warn); color: var(--warn); }
+  .percept-tag.active.stench { background: rgba(168,85,247,0.1); border-color: #a855f7; color: #a855f7; }
+  .percept-tag.active.glitter { background: rgba(16,185,129,0.1); border-color: var(--accent3); color: var(--accent3); }
+  .percept-tag.inactive { background: transparent; border-color: var(--text3); color: var(--text3); }
+
+  /* Speed control */
+  .speed-control { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .speed-control label { margin-bottom: 0; white-space: nowrap; }
+
+  /* Status message */
+  .status-msg {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px 14px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text2);
+    min-height: 40px;
+    text-align: center;
+    border-left: 3px solid var(--accent);
+    margin-bottom: 8px;
+  }
+  .status-msg.success { border-left-color: var(--accent3); color: var(--accent3); }
+  .status-msg.danger { border-left-color: var(--danger); color: var(--danger); }
+  .status-msg.warn { border-left-color: var(--warn); color: var(--warn); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; height: auto; }
+    .panel { border-right: none; border-bottom: 1px solid var(--border); }
+    .panel:last-child { border-left: none; }
+  }
+
+  .move-history {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 8px;
+  }
+  .move-badge {
+    padding: 2px 6px;
+    background: rgba(0,212,255,0.08);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--text2);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">WUMPUS<span style="margin-left:8px">WORLD // KB AGENT v2.0</span></div>
+  <div class="header-right">
+    <div class="status-dot"></div>
+    <span style="font-family:var(--font-mono);font-size:11px;color:var(--text2)" id="header-status">READY</span>
+  </div>
+</header>
+
+<div class="main">
+  <!-- LEFT: CONFIG -->
+  <div class="panel config-panel">
+    <div class="panel-title">// Configuration</div>
+
+    <div class="form-group">
+      <label>Grid Rows</label>
+      <input type="number" id="rows" value="4" min="3" max="8">
+    </div>
+    <div class="form-group">
+      <label>Grid Cols</label>
+      <input type="number" id="cols" value="4" min="3" max="8">
+    </div>
+    <div class="form-group">
+      <label>Pit Count <span id="pit-count-val" style="color:var(--accent)">2</span></label>
+      <input type="range" id="pit-count" min="1" max="6" value="2">
+    </div>
+
+    <div class="speed-control">
+      <label>Step Delay</label>
+      <input type="range" id="speed" min="100" max="2000" value="700" step="100" style="flex:1">
+      <span style="font-family:var(--font-mono);font-size:10px;color:var(--accent)" id="speed-val">700ms</span>
+    </div>
+
+    <button class="btn primary" id="btn-init" onclick="initGame()">▶ INITIALIZE WORLD</button>
+    <button class="btn" id="btn-step" onclick="agentStep()" disabled>⟶ STEP AGENT</button>
+    <button class="btn" id="btn-auto" onclick="toggleAuto()" disabled>⚡ AUTO RUN</button>
+    <button class="btn danger" id="btn-reset" onclick="resetGame()" disabled>↺ RESET</button>
+
+    <div class="separator"></div>
+    <div class="panel-title">// Legend</div>
+
+    <div class="legend-item"><div class="legend-box" style="background:rgba(0,212,255,0.15);border-color:rgba(0,212,255,0.5)"></div>Agent position</div>
+    <div class="legend-item"><div class="legend-box" style="background:rgba(16,185,129,0.12);border-color:rgba(16,185,129,0.3)"></div>Safe (confirmed)</div>
+    <div class="legend-item"><div class="legend-box" style="background:rgba(16,185,129,0.06)"></div>Visited</div>
+    <div class="legend-item"><div class="legend-box" style="background:#1e293b"></div>Unknown</div>
+    <div class="legend-item"><div class="legend-box" style="background:rgba(239,68,68,0.15);border-color:rgba(239,68,68,0.4)"></div>Pit (revealed)</div>
+    <div class="legend-item"><div class="legend-box" style="background:rgba(124,58,237,0.2);border-color:rgba(124,58,237,0.5)"></div>Wumpus (revealed)</div>
+    <div class="legend-item">
+      <div style="width:18px;height:18px;border-radius:50%;background:var(--warn);opacity:0.8"></div>
+      Breeze percept
+    </div>
+    <div class="legend-item">
+      <div style="width:18px;height:18px;border-radius:50%;background:#a855f7;opacity:0.8"></div>
+      Stench percept
+    </div>
+
+    <div class="separator"></div>
+    <div id="move-history" class="move-history"></div>
+  </div>
+
+  <!-- CENTER: GRID -->
+  <div class="grid-area">
+    <div class="metrics-bar">
+      <div class="metric-card">
+        <div class="metric-label">INFERENCE STEPS</div>
+        <div class="metric-value" id="m-steps">0</div>
+      </div>
+      <div class="metric-card green">
+        <div class="metric-label">SAFE CELLS</div>
+        <div class="metric-value" id="m-safe">0</div>
+      </div>
+      <div class="metric-card purple">
+        <div class="metric-label">KB CLAUSES</div>
+        <div class="metric-value" id="m-clauses">0</div>
+      </div>
+      <div class="metric-card amber">
+        <div class="metric-label">AGENT MOVES</div>
+        <div class="metric-value" id="m-moves">0</div>
+      </div>
+      <div class="metric-card red">
+        <div class="metric-label">DANGERS FOUND</div>
+        <div class="metric-value" id="m-danger">0</div>
+      </div>
+    </div>
+
+    <div id="status-msg" class="status-msg">Initialize the world to begin simulation</div>
+
+    <div id="grid-container"></div>
+
+    <div class="percept-display" style="width:100%;max-width:700px">
+      <div class="percept-title">Active Percepts at Agent Location</div>
+      <div class="percept-row" id="percept-row">
+        <div class="percept-tag inactive breeze">BREEZE</div>
+        <div class="percept-tag inactive stench">STENCH</div>
+        <div class="percept-tag inactive glitter">GLITTER</div>
+        <div class="percept-tag inactive" style="border-color:var(--text3);color:var(--text3)">BUMP</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: KB -->
+  <div class="panel kb-panel">
+    <div class="panel-title">// Knowledge Base</div>
+
+    <div style="font-family:var(--font-mono);font-size:9px;letter-spacing:1px;color:var(--text3);text-transform:uppercase;margin-bottom:4px">Inference Engine Log</div>
+    <div class="kb-log" id="kb-log"></div>
+
+    <div style="font-family:var(--font-mono);font-size:9px;letter-spacing:1px;color:var(--text3);text-transform:uppercase;margin-bottom:4px">KB Facts (CNF Clauses)</div>
+    <div class="kb-facts" id="kb-facts"></div>
+
+    <div class="separator"></div>
+    <div class="panel-title">// Resolution Engine</div>
+    <div style="font-family:var(--font-mono);font-size:10px;color:var(--text2);line-height:1.6;margin-bottom:8px" id="resolution-display">
+      No resolution queries yet.
+    </div>
+  </div>
+</div>
+
+<script>
+// =============================================
+// STATE
+// =============================================
+let ROWS = 4, COLS = 4;
+let agentR = 0, agentC = 0;
+let visited = [], percepts = [], safe = [], KB = [], cnfClauses = [];
+let pits = [], wumpusR = -1, wumpusC = -1;
+let gameOver = false, gameWon = false;
+let autoRunning = false, autoTimer = null;
+let inferenceSteps = 0, agentMoves = 0, dangersFound = 0;
+let moveHistory = [];
+let gameInitialized = false;
+
+// =============================================
+// LOGGING
+// =============================================
+function logKB(msg, type='info') {
+  const log = document.getElementById('kb-log');
+  const d = document.createElement('div');
+  d.className = 'log-entry log-'+type;
+  d.textContent = '> ' + msg;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+}
+
+function updateKBFacts() {
+  const el = document.getElementById('kb-facts');
+  el.innerHTML = '';
+  cnfClauses.forEach((clause,i) => {
+    const d = document.createElement('div');
+    d.className = 'fact-item';
+    d.innerHTML = `<span class="sym">C${i+1}:</span> ${clause}`;
+    el.appendChild(d);
+  });
+}
+
+// =============================================
+// PROPOSITIONAL LOGIC KB
+// =============================================
+// Variables: P_r_c = pit at (r,c), W_r_c = wumpus at (r,c)
+// B_r_c = breeze at (r,c), S_r_c = stench at (r,c)
+
+function addToKB(clause) {
+  if (!cnfClauses.includes(clause)) {
+    cnfClauses.push(clause);
+    document.getElementById('m-clauses').textContent = cnfClauses.length;
+  }
+}
+
+function tellKB(r, c, hasBr, hasSt) {
+  // TELL percepts
+  if (hasBr) {
+    addToKB(`B_${r}_${c}`);
+    logKB(`TELL: B_${r}_${c} (Breeze at ${r},${c})`, 'tell');
+    // Breeze ⟺ adjacent pit: encode as disjunction
+    const adj = getAdjacent(r, c);
+    let pDisj = adj.map(([ar,ac]) => `P_${ar}_${ac}`).join(' ∨ ');
+    addToKB(pDisj); // at least one neighbor has pit
+    logKB(`TELL: ${pDisj}`, 'tell');
+    // If only one unknown neighbor, it's more likely a pit
+  } else {
+    addToKB(`¬B_${r}_${c}`);
+    logKB(`TELL: ¬B_${r}_${c} (No breeze at ${r},${c})`, 'tell');
+    // No breeze => no pit in any adjacent cell
+    const adj = getAdjacent(r, c);
+    adj.forEach(([ar,ac]) => {
+      addToKB(`¬P_${ar}_${ac}`);
+      logKB(`TELL: ¬P_${ar}_${ac} (No pit at ${ar},${ac})`, 'tell');
+    });
+  }
+
+  if (hasSt) {
+    addToKB(`S_${r}_${c}`);
+    logKB(`TELL: S_${r}_${c} (Stench at ${r},${c})`, 'tell');
+    const adj = getAdjacent(r, c);
+    let wDisj = adj.map(([ar,ac]) => `W_${ar}_${ac}`).join(' ∨ ');
+    addToKB(wDisj);
+    logKB(`TELL: ${wDisj}`, 'tell');
+  } else {
+    addToKB(`¬S_${r}_${c}`);
+    logKB(`TELL: ¬S_${r}_${c} (No stench at ${r},${c})`, 'tell');
+    const adj = getAdjacent(r, c);
+    adj.forEach(([ar,ac]) => {
+      addToKB(`¬W_${ar}_${ac}`);
+      logKB(`TELL: ¬W_${ar}_${ac} (No wumpus at ${ar},${ac})`, 'tell');
+    });
+  }
+
+  updateKBFacts();
+}
+
+// =============================================
+// RESOLUTION REFUTATION ENGINE
+// =============================================
+// ASK(KB, query): prove KB |= query by refutation
+// Returns true if (KB ∧ ¬query) is unsatisfiable
+
+function parseLiteral(lit) {
+  lit = lit.trim();
+  if (lit.startsWith('¬')) return { neg: true, atom: lit.slice(1) };
+  return { neg: false, atom: lit };
+}
+
+function negateLiteral(lit) {
+  return lit.startsWith('¬') ? lit.slice(1) : '¬' + lit;
+}
+
+// Convert KB + negated query to set of clauses and resolve
+function resolutionRefutation(query) {
+  inferenceSteps++;
+  document.getElementById('m-steps').textContent = inferenceSteps;
+
+  const negQuery = negateLiteral(query);
+  logKB(`ASK: Prove ${query} by refuting ¬${query}`, 'ask');
+
+  // Build clause set: existing CNF + ¬query
+  let clauses = [...cnfClauses.map(c => c.split(' ∨ ').map(l => l.trim())), [negQuery]];
+
+  // Resolve: look for contradiction (empty clause)
+  let resolutionLog = `Refuting ¬${query}:\n`;
+  let found = false;
+  let steps = 0;
+  const maxSteps = 200;
+
+  while (steps < maxSteps) {
+    steps++;
+    let newClause = null;
+    let resolvedPair = null;
+
+    outer: for (let i = 0; i < clauses.length; i++) {
+      for (let j = i+1; j < clauses.length; j++) {
+        const ci = clauses[i], cj = clauses[j];
+        // Try to find complementary literals
+        for (const li of ci) {
+          const complement = negateLiteral(li);
+          if (cj.includes(complement)) {
+            // Resolve: merge ci and cj without li and complement
+            const merged = [...ci.filter(x=>x!==li), ...cj.filter(x=>x!==complement)];
+            // Remove duplicates
+            const unique = [...new Set(merged)];
+            if (unique.length === 0) {
+              // Empty clause = contradiction found!
+              found = true;
+              resolutionLog += `Step ${steps}: Resolved C${i+1} & C${j+1} → Empty clause! ✓\n`;
+              break outer;
+            }
+            // Check if this clause is new
+            const clauseStr = unique.sort().join(' ∨ ');
+            const alreadyExists = clauses.some(c => c.sort().join(' ∨ ') === clauseStr);
+            if (!alreadyExists) {
+              newClause = unique;
+              resolvedPair = [i,j];
+              resolutionLog += `Step ${steps}: Resolved C${i+1} & C${j+1} → [${clauseStr}]\n`;
+              break outer;
+            }
+          }
+        }
+      }
+    }
+
+    if (found) break;
+    if (!newClause) break; // saturated, no contradiction
+    clauses.push(newClause);
+  }
+
+  document.getElementById('resolution-display').style.whiteSpace = 'pre';
+  document.getElementById('resolution-display').style.fontSize = '9px';
+  document.getElementById('resolution-display').style.lineHeight = '1.5';
+  document.getElementById('resolution-display').textContent = resolutionLog + (found ? `\n✓ SAFE: ${query} proven` : `\n✗ Cannot prove ${query}`);
+
+  if (found) logKB(`RESOLVE: ✓ ${query} is SAFE (contradiction found in ${steps} steps)`, 'safe');
+  else logKB(`RESOLVE: ✗ Cannot prove ${query} safe`, 'danger');
+
+  return found;
+}
+
+// =============================================
+// GAME LOGIC
+// =============================================
+function getAdjacent(r, c) {
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+  return dirs.map(([dr,dc]) => [r+dr, c+dc])
+    .filter(([nr,nc]) => nr>=0 && nr<ROWS && nc>=0 && nc<COLS);
+}
+
+function hasPit(r, c) { return pits.some(([pr,pc]) => pr===r && pc===c); }
+function hasWumpus(r, c) { return wumpusR===r && wumpusC===c; }
+function isVisited(r, c) { return visited.some(([vr,vc]) => vr===r && vc===c); }
+function isSafe(r, c) { return safe.some(([sr,sc]) => sr===r && sc===c); }
+
+function markSafe(r, c) {
+  if (!isSafe(r, c)) {
+    safe.push([r, c]);
+    document.getElementById('m-safe').textContent = safe.length;
+  }
+}
+
+function getPercepts(r, c) {
+  const adj = getAdjacent(r, c);
+  const breeze = adj.some(([ar,ac]) => hasPit(ar, ac));
+  const stench = adj.some(([ar,ac]) => hasWumpus(ar, ac));
+  const glitter = hasPit(r, c); // simplified: gold if no pit (in real wumpus, gold is separate)
+  return { breeze, stench };
+}
+
+function setStatus(msg, type='') {
+  const el = document.getElementById('status-msg');
+  el.textContent = msg;
+  el.className = 'status-msg ' + type;
+}
+
+function updatePercepts(hasBr, hasSt) {
+  const row = document.getElementById('percept-row');
+  const tags = row.querySelectorAll('.percept-tag');
+  tags[0].className = 'percept-tag ' + (hasBr ? 'active breeze' : 'inactive');
+  tags[1].className = 'percept-tag ' + (hasSt ? 'active stench' : 'inactive');
+}
+
+// =============================================
+// INFERENCE: decide where to move
+// =============================================
+function decideSafeMove() {
+  // Get unvisited adjacent cells
+  const adj = getAdjacent(agentR, agentC);
+  const candidates = adj.filter(([r,c]) => !isVisited(r,c));
+
+  // Ask KB: is candidate cell safe?
+  for (const [r, c] of candidates) {
+    const query = `¬P_${r}_${c} ∧ ¬W_${r}_${c}`;
+    logKB(`ASK: Is (${r},${c}) safe? Checking ¬P_${r}_${c} and ¬W_${r}_${c}`, 'ask');
+
+    // Check directly from KB (unit clauses)
+    const noPit = cnfClauses.includes(`¬P_${r}_${c}`);
+    const noWumpus = cnfClauses.includes(`¬W_${r}_${c}`);
+
+    // Try resolution for pit
+    let safePit = noPit || resolutionRefutation(`¬P_${r}_${c}`);
+    let safeWumpus = noWumpus || resolutionRefutation(`¬W_${r}_${c}`);
+
+    if (safePit && safeWumpus) {
+      markSafe(r, c);
+      logKB(`DECIDE: Cell (${r},${c}) proven SAFE → moving there`, 'safe');
+      return [r, c];
+    }
+  }
+
+  // No proven safe move: backtrack to a visited adjacent cell
+  const visitedAdj = adj.filter(([r,c]) => isVisited(r,c));
+  if (visitedAdj.length > 0) {
+    const [r, c] = visitedAdj[0];
+    logKB(`DECIDE: No safe unvisited neighbor; backtracking to (${r},${c})`, 'resolve');
+    return [r, c];
+  }
+
+  return null; // trapped
+}
+
+// =============================================
+// AGENT STEP
+// =============================================
+function agentStep() {
+  if (gameOver || gameWon) return;
+
+  // Process current cell
+  const { breeze, stench } = getPercepts(agentR, agentC);
+  updatePercepts(breeze, stench);
+
+  // Mark current cell as visited and safe
+  if (!isVisited(agentR, agentC)) visited.push([agentR, agentC]);
+  markSafe(agentR, agentC);
+
+  // Add visited cell knowledge
+  addToKB(`SAFE_${agentR}_${agentC}`);
+
+  // TELL KB
+  tellKB(agentR, agentC, breeze, stench);
+
+  // Render
+  renderGrid();
+  setStatus(`Agent at (${agentR},${agentC}) | Breeze:${breeze?'Y':'N'} Stench:${stench?'Y':'N'}`, '');
+
+  // Decide next move
+  const move = decideSafeMove();
+  if (!move) {
+    setStatus('Agent is STUCK – no safe moves available!', 'warn');
+    stopAuto();
+    return;
+  }
+
+  const [nr, nc] = move;
+
+  // Move agent
+  agentR = nr; agentC = nc;
+  agentMoves++;
+  document.getElementById('m-moves').textContent = agentMoves;
+
+  // Add to move history
+  const badge = document.createElement('div');
+  badge.className = 'move-badge';
+  badge.textContent = `(${nr},${nc})`;
+  document.getElementById('move-history').appendChild(badge);
+
+  // Check death
+  if (hasPit(agentR, agentC)) {
+    dangersFound++;
+    document.getElementById('m-danger').textContent = dangersFound;
+    setStatus(`☠ Agent fell into a PIT at (${agentR},${agentC})!`, 'danger');
+    logKB(`AGENT DIED: Pit at (${agentR},${agentC})`, 'danger');
+    gameOver = true;
+    stopAuto();
+    renderGrid();
+    return;
+  }
+  if (hasWumpus(agentR, agentC)) {
+    dangersFound++;
+    document.getElementById('m-danger').textContent = dangersFound;
+    setStatus(`☠ Agent eaten by WUMPUS at (${agentR},${agentC})!`, 'danger');
+    logKB(`AGENT DIED: Wumpus at (${agentR},${agentC})`, 'danger');
+    gameOver = true;
+    stopAuto();
+    renderGrid();
+    return;
+  }
+
+  // Check win (visited all safe cells or back to start after enough exploration)
+  const explorationPct = visited.length / (ROWS * COLS);
+  if (explorationPct > 0.6 && agentR === 0 && agentC === 0 && agentMoves > 5) {
+    setStatus(`✓ Agent safely explored ${visited.length} cells and returned to start!`, 'success');
+    logKB(`MISSION COMPLETE: Explored ${visited.length}/${ROWS*COLS} cells`, 'safe');
+    gameWon = true;
+    stopAuto();
+    renderGrid();
+    return;
+  }
+
+  renderGrid();
+  setStatus(`Moved to (${nr},${nc}) | Total moves: ${agentMoves}`, '');
+}
+
+// =============================================
+// RENDER
+// =============================================
+function renderGrid() {
+  const container = document.getElementById('grid-container');
+  container.innerHTML = '';
+
+  for (let r = 0; r < ROWS; r++) {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'grid-row';
+
+    for (let c = 0; c < COLS; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+
+      // Coord label
+      const coord = document.createElement('div');
+      coord.className = 'cell-coord';
+      coord.textContent = `${r},${c}`;
+      cell.appendChild(coord);
+
+      const isAgent = agentR === r && agentC === c;
+      const isPit = hasPit(r, c);
+      const isWumpus = hasWumpus(r, c);
+      const isVis = isVisited(r, c);
+      const isSf = isSafe(r, c);
+
+      // Cell state
+      if (isAgent) {
+        cell.classList.add('cell-agent');
+      } else if (gameOver && isPit) {
+        cell.classList.add('cell-pit');
+      } else if (gameOver && isWumpus) {
+        cell.classList.add('cell-wumpus');
+      } else if (gameWon && (isPit || isWumpus)) {
+        // reveal on win
+        if (isPit) cell.classList.add('cell-pit');
+        else cell.classList.add('cell-wumpus');
+      } else if (isVis) {
+        cell.classList.add('cell-visited');
+        if (isSf) cell.classList.add('cell-safe');
+      } else if (isSf) {
+        cell.classList.add('cell-safe-inferred');
+      } else {
+        cell.classList.add('cell-unknown');
+      }
+
+      // Start cell
+      if (r === 0 && c === 0 && !isAgent) cell.classList.add('cell-start');
+
+      // Icons
+      const icons = document.createElement('div');
+      icons.className = 'cell-icons';
+      if (isAgent) icons.textContent = '🤖';
+      else if ((gameOver || gameWon) && isPit) icons.textContent = '🕳';
+      else if ((gameOver || gameWon) && isWumpus) icons.textContent = '👹';
+      else if (isVis) icons.textContent = '✓';
+      else if (isSf) icons.textContent = '○';
+      else icons.textContent = '?';
+      cell.appendChild(icons);
+
+      // Percepts display (only for visited cells)
+      if (isVis && !isAgent) {
+        const p = getPercepts(r, c);
+        if (p.breeze) {
+          const dot = document.createElement('div');
+          dot.className = 'percept-breeze';
+          cell.appendChild(dot);
+        }
+        if (p.stench) {
+          const dot = document.createElement('div');
+          dot.className = 'percept-stench';
+          cell.appendChild(dot);
+        }
+      }
+
+      rowEl.appendChild(cell);
+    }
+    container.appendChild(rowEl);
+  }
+}
+
+// =============================================
+// INIT / RESET
+// =============================================
+function initGame() {
+  ROWS = Math.max(3, Math.min(8, parseInt(document.getElementById('rows').value) || 4));
+  COLS = Math.max(3, Math.min(8, parseInt(document.getElementById('cols').value) || 4));
+  const pitCount = parseInt(document.getElementById('pit-count').value) || 2;
+
+  // Reset state
+  agentR = 0; agentC = 0;
+  visited = []; percepts = []; safe = [[0,0]]; KB = []; cnfClauses = [];
+  pits = []; wumpusR = -1; wumpusC = -1;
+  gameOver = false; gameWon = false;
+  inferenceSteps = 0; agentMoves = 0; dangersFound = 0;
+  moveHistory = [];
+  document.getElementById('move-history').innerHTML = '';
+  document.getElementById('kb-log').innerHTML = '';
+  document.getElementById('kb-facts').innerHTML = '';
+  document.getElementById('resolution-display').textContent = 'No resolution queries yet.';
+
+  // Place pits randomly (not at start)
+  const cells = [];
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++)
+      if (!(r===0 && c===0)) cells.push([r,c]);
+
+  shuffle(cells);
+  for (let i = 0; i < Math.min(pitCount, cells.length - 1); i++) pits.push(cells[i]);
+
+  // Place wumpus (not at start, not on pit)
+  const wumpusCandidates = cells.filter(([r,c]) => !hasPit(r,c));
+  if (wumpusCandidates.length > 0) {
+    [wumpusR, wumpusC] = wumpusCandidates[Math.floor(Math.random() * wumpusCandidates.length)];
+  }
+
+  // Initial KB setup
+  addToKB(`¬P_0_0`);
+  addToKB(`¬W_0_0`);
+  addToKB(`SAFE_0_0`);
+  logKB(`World initialized: ${ROWS}x${COLS}, ${pits.length} pits, 1 wumpus`, 'info');
+  logKB(`Agent starts at (0,0)`, 'info');
+  logKB(`TELL: ¬P_0_0, ¬W_0_0 (start cell is safe)`, 'tell');
+
+  // Update metrics
+  document.getElementById('m-steps').textContent = 0;
+  document.getElementById('m-safe').textContent = 1;
+  document.getElementById('m-clauses').textContent = cnfClauses.length;
+  document.getElementById('m-moves').textContent = 0;
+  document.getElementById('m-danger').textContent = 0;
+
+  document.getElementById('header-status').textContent = 'RUNNING';
+  gameInitialized = true;
+
+  document.getElementById('btn-step').disabled = false;
+  document.getElementById('btn-auto').disabled = false;
+  document.getElementById('btn-reset').disabled = false;
+
+  renderGrid();
+  updateKBFacts();
+  updatePercepts(false, false);
+  setStatus(`World ready: ${ROWS}×${COLS} grid | ${pits.length} pits | 1 wumpus`, '');
+}
+
+function resetGame() {
+  stopAuto();
+  gameInitialized = false;
+  document.getElementById('btn-step').disabled = true;
+  document.getElementById('btn-auto').disabled = true;
+  document.getElementById('header-status').textContent = 'READY';
+  document.getElementById('grid-container').innerHTML = '';
+  setStatus('Initialize the world to begin simulation', '');
+}
+
+function shuffle(arr) {
+  for (let i = arr.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i+1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+function toggleAuto() {
+  if (autoRunning) stopAuto();
+  else startAuto();
+}
+
+function startAuto() {
+  autoRunning = true;
+  document.getElementById('btn-auto').textContent = '⏸ PAUSE';
+  const delay = parseInt(document.getElementById('speed').value) || 700;
+  autoTimer = setInterval(() => {
+    if (gameOver || gameWon) { stopAuto(); return; }
+    agentStep();
+  }, delay);
+}
+
+function stopAuto() {
+  autoRunning = false;
+  if (autoTimer) clearInterval(autoTimer);
+  autoTimer = null;
+  document.getElementById('btn-auto').textContent = '⚡ AUTO RUN';
+}
+
+// Slider handlers
+document.getElementById('pit-count').addEventListener('input', function() {
+  document.getElementById('pit-count-val').textContent = this.value;
+});
+document.getElementById('speed').addEventListener('input', function() {
+  document.getElementById('speed-val').textContent = this.value + 'ms';
+  if (autoRunning) { stopAuto(); startAuto(); }
+});
+</script>
+</body>
+</html>
